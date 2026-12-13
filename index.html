@@ -217,16 +217,16 @@
         <div class="rounded-xl border border-sky-100 bg-sky-50/50 p-3.5 space-y-2">
           <div class="flex items-center justify-between text-xs gap-2 flex-wrap">
             <span class="font-bold text-slate-800">低頻背景補強：國泰金《國民經濟信心調查》</span>
-            <span class="text-sky-700 font-medium">月度參考（不混入日線）</span>
+            <span class="text-sky-700 font-medium">2026/11 調查（11/20 發布；12 月尚未公布）</span>
           </div>
           <div class="grid grid-cols-2 gap-2.5 text-xs">
             <div class="p-2.5 rounded-lg bg-white border border-slate-200/80">
               <div class="text-slate-500">股市樂觀指數</div>
-              <div class="font-bold text-slate-900 tabular-nums mt-0.5" id="cathay-opt">-14.2 <span class="text-slate-400 font-normal">(6月高點 54.5)</span></div>
+              <div class="font-bold text-slate-900 tabular-nums mt-0.5" id="cathay-opt">29.8 <span class="text-slate-400 font-normal">(10月高點 55.0)</span></div>
             </div>
             <div class="p-2.5 rounded-lg bg-white border border-slate-200/80">
-              <div class="text-slate-500">解定存入市意願</div>
-              <div class="font-bold text-slate-900 tabular-nums mt-0.5" id="cathay-risk">18.5% <span class="text-slate-400 font-normal">(6月高點 49.6%)</span></div>
+              <div class="text-slate-500">風險偏好指數</div>
+              <div class="font-bold text-slate-900 tabular-nums mt-0.5" id="cathay-risk">26.5 <span class="text-slate-400 font-normal">(6月高點 40.6)</span></div>
             </div>
           </div>
         </div>
@@ -283,19 +283,19 @@
         desc: '加權指數相對 125MA 乖離率，衡量趨勢過熱程度'
       },
       {
-        id: 'vix', name: '台指波動率（VIXTWN）', group: 'core',
+        id: 'vix', name: '台指波動率（期交所 VIXTWN）', group: 'core',
         unit: '', direction: -1, defaultWeight: 15, enabled: true,
-        desc: '反向指標：VIX 越低代表市場越無懼（FOMO），飆高代表恐慌'
+        desc: '來源：臺灣期貨交易所｜反向指標：VIX 越低代表市場越無懼，飆高代表恐慌'
       },
       {
         id: 'pcr', name: '選擇權 Put/Call Ratio', group: 'core',
         unit: '%', direction: 1, defaultWeight: 12, enabled: true,
-        desc: '全市場未平倉 P/C Ratio，越高代表莊家與市場越偏多'
+        desc: '來源：期交所全市場未平倉 P/C Ratio，越高代表莊家與市場越偏多'
       },
       {
-        id: 'margin', name: '大盤融資維持率', group: 'core',
+        id: 'margin', name: '上市融資維持率（純融資口徑）', group: 'core',
         unit: '%', direction: 1, defaultWeight: 13, enabled: true,
-        desc: '衡量散戶槓桿安全墊；>170% 偏熱，<150% 面臨追繳賣壓'
+        desc: '凱基／M平方純融資口徑（12/11 證交所整戶為 162.76%）；2026/11/24 起整戶追繳門檻調降至 120%'
       },
       {
         id: 'mtx', name: '小台指散戶多空比', group: 'core',
@@ -415,8 +415,8 @@
         { i: 233, taiex: 43200, vix: 31.2, pcr: 82, margin: 165, mtx: -8, breadth: 41, tmf: 22, cnn: 41, vol: 1.32 },
         { i: 247, taiex: 39400, vix: 38.4, pcr: 68, margin: 158, mtx: -13, breadth: 37, tmf: 29, cnn: 33, vol: 1.28 },
         { i: 258, taiex: 38633, vix: 42.59, pcr: 56.2, margin: 160.5, mtx: -12.05, breadth: 39, tmf: 32.20, cnn: 29, vol: 1.24 },
-        { i: 259, taiex: 38880.12, vix: 42.59, pcr: 54.83, margin: 161.15, mtx: -11.16, breadth: 40.5, tmf: 34.71, cnn: 24, vol: 1.31 },
-        { i: 260, taiex: 36814.39, vix: 48.20, pcr: 55.75, margin: 150.40, mtx: -9.94, breadth: 34.2, tmf: 50.51, cnn: 24, vol: 1.42 }
+        { i: 259, taiex: 38880.12, vix: 40.60, pcr: 54.83, margin: 161.15, mtx: -11.16, breadth: 40.5, tmf: 34.71, cnn: 24, vol: 1.31 },
+        { i: 260, taiex: 36814.39, vix: 42.69, pcr: 55.75, margin: 150.40, mtx: -9.94, breadth: 34.2, tmf: 50.51, cnn: 24, vol: 1.42 }
       ];
 
       function interp(field, idx) {
@@ -800,7 +800,7 @@
         alerts.push(`大盤情緒已進入恐慌佈局帶（FOMO ${score.toFixed(1)}），但「微台指散戶多空比」高達 +${latest.raw.tmf.toFixed(1)}%，顯示短線抄底籌碼較積極；建議拉長分批承接週期，耐心等待籌碼沉澱。`);
       }
       if (latest.raw.margin < 152) {
-        alerts.push(`大盤融資維持率來到 ${latest.raw.margin.toFixed(2)}%，接近 140%–150% 追繳警戒帶，留意短線融資去化與下影線承接力道。`);
+        alerts.push(`上市純融資維持率來到 ${latest.raw.margin.toFixed(2)}%（12/11 證交所整戶擔保維持率為 162.76%）；雖 2026/11/24 起法定整戶追繳門檻已由 130% 調降至 120%，但部分弱勢融資個股仍面臨去槓桿波動，留意籌碼沉澱訊號。`);
       }
       if (score > 75 && latest.raw.vix < 16) {
         alerts.push(`FOMO 指數高於 75 且 VIX 處於 ${latest.raw.vix.toFixed(1)} 低檔，市場偏樂觀自滿，建議適度保護獲利並保留防禦現金。`);
