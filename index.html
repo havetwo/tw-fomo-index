@@ -41,6 +41,7 @@
       <div>
         <div class="flex items-center gap-2.5 flex-wrap">
           <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">台股 FOMO 情緒指數</h1>
+          <span class="text-xs font-mono px-2 py-0.5 rounded-md bg-sky-100 text-sky-800 font-semibold">v2.2</span>
           <span id="status-badge" class="inline-flex items-center gap-1.5 text-xs px-3 py-1 rounded-full bg-white border border-slate-200 text-slate-600 shadow-sm">
             <span id="status-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
             <span id="status-text">初始化更新中...</span>
@@ -309,9 +310,9 @@
       },
       // Reinforced 3 (Daily)
       {
-        id: 'tmf', name: '微台指散戶多空比（補強）', group: 'reinforce',
-        unit: '%', direction: 1, defaultWeight: 10, enabled: true,
-        desc: '捕捉小資散戶即時追高或逆勢抄底力道（高敏感度）'
+        id: 'tmf', name: '微台指散戶多空比（補強・反指標）', group: 'reinforce',
+        unit: '%', direction: -1, defaultWeight: 10, enabled: true,
+        desc: '反向（散戶反指標）：大跌時小資常逆勢接刀飆正，大漲時易放空摸頭；避免崩盤日單項拉偏分數'
       },
       {
         id: 'cnn', name: '美股 CNN 恐懼貪婪（補強）', group: 'reinforce',
@@ -406,14 +407,14 @@
       }
 
       const anchors = [
-        { i: 0, taiex: 28600, vix: 18.8, pcr: 106, margin: 167, mtx: 3, breadth: 53, tmf: 6, cnn: 54, vol: 1.00 },
-        { i: 52, taiex: 33400, vix: 17.2, pcr: 118, margin: 174, mtx: 11, breadth: 60, tmf: 16, cnn: 64, vol: 1.12 },
-        { i: 96, taiex: 36800, vix: 19.8, pcr: 112, margin: 171, mtx: 8, breadth: 57, tmf: 12, cnn: 58, vol: 1.08 },
-        { i: 139, taiex: 44200, vix: 16.4, pcr: 136, margin: 184, mtx: 24, breadth: 71, tmf: 31, cnn: 79, vol: 1.48 },
-        { i: 159, taiex: 41600, vix: 25.5, pcr: 94, margin: 167, mtx: -5, breadth: 45, tmf: 15, cnn: 47, vol: 1.25 },
-        { i: 206, taiex: 49968, vix: 18.9, pcr: 142, margin: 188, mtx: 29, breadth: 74, tmf: 38, cnn: 84, vol: 1.62 },
-        { i: 233, taiex: 43200, vix: 31.2, pcr: 82, margin: 165, mtx: -8, breadth: 41, tmf: 22, cnn: 41, vol: 1.32 },
-        { i: 247, taiex: 39400, vix: 38.4, pcr: 68, margin: 158, mtx: -13, breadth: 37, tmf: 29, cnn: 33, vol: 1.28 },
+        { i: 0, taiex: 28600, vix: 18.8, pcr: 106, margin: 167, mtx: 3, breadth: 53, tmf: -2, cnn: 54, vol: 1.00 },
+        { i: 52, taiex: 33400, vix: 17.2, pcr: 118, margin: 174, mtx: 11, breadth: 60, tmf: -14, cnn: 64, vol: 1.12 },
+        { i: 96, taiex: 36800, vix: 19.8, pcr: 112, margin: 171, mtx: 8, breadth: 57, tmf: -10, cnn: 58, vol: 1.08 },
+        { i: 139, taiex: 44200, vix: 16.4, pcr: 136, margin: 184, mtx: 24, breadth: 71, tmf: -28, cnn: 79, vol: 1.48 },
+        { i: 159, taiex: 41600, vix: 25.5, pcr: 94, margin: 167, mtx: -5, breadth: 45, tmf: 14, cnn: 47, vol: 1.25 },
+        { i: 206, taiex: 49968, vix: 18.9, pcr: 142, margin: 188, mtx: 29, breadth: 74, tmf: -34, cnn: 84, vol: 1.62 },
+        { i: 233, taiex: 43200, vix: 31.2, pcr: 82, margin: 165, mtx: -8, breadth: 41, tmf: 20, cnn: 41, vol: 1.32 },
+        { i: 247, taiex: 39400, vix: 38.4, pcr: 68, margin: 158, mtx: -13, breadth: 37, tmf: 28, cnn: 33, vol: 1.28 },
         { i: 258, taiex: 38633, vix: 42.59, pcr: 56.2, margin: 160.5, mtx: -12.05, breadth: 39, tmf: 32.20, cnn: 29, vol: 1.24 },
         { i: 259, taiex: 38880.12, vix: 40.60, pcr: 54.83, margin: 161.15, mtx: -11.16, breadth: 40.5, tmf: 34.71, cnn: 24, vol: 1.31 },
         { i: 260, taiex: 36814.39, vix: 42.69, pcr: 55.75, margin: 150.40, mtx: -9.94, breadth: 34.2, tmf: 50.51, cnn: 24, vol: 1.42 }
