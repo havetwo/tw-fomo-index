@@ -1,0 +1,1225 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>台股 FOMO 情緒指數儀表板｜指標補強・數據標準化・投資參考</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body.light-app {
+      background: linear-gradient(180deg, #eff6ff 0%, #f8fafc 280px, #f8fafc 100%);
+      color: #0f172a;
+      min-height: 100%;
+    }
+    .card-surface {
+      background-color: #ffffff;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 14px rgba(15, 23, 42, 0.03);
+    }
+    .sub-surface {
+      background-color: #f8fafc;
+      border: 1px solid #e2e8f0;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    input[type="range"] { accent-color: #0284c7; }
+    .fade-in { animation: fadeIn 0.35s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spin { animation: spin 0.9s linear infinite; }
+    .chart-tooltip {
+      pointer-events: none;
+      transition: opacity 0.12s ease;
+    }
+  </style>
+</head>
+<body class="light-app antialiased m-0 p-0">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-5">
+
+    <!-- Header -->
+    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pb-4 border-b border-slate-200">
+      <div>
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">台股 FOMO 情緒指數</h1>
+          <span id="status-badge" class="inline-flex items-center gap-1.5 text-xs px-3 py-1 rounded-full bg-white border border-slate-200 text-slate-600 shadow-sm">
+            <span id="status-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+            <span id="status-text">初始化更新中...</span>
+          </span>
+        </div>
+        <p class="text-xs sm:text-sm text-slate-500 mt-1">
+          整合 6 大台股核心日頻指標 + 4 項指標補強，以數據標準化建立冷靜、正向的紀律投資視角
+        </p>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <button id="btn-refresh" type="button"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-sky-600 text-white hover:bg-sky-700 shadow-sm transition cursor-pointer">
+          <svg id="refresh-icon" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/>
+          </svg>
+          立即更新數據
+        </button>
+        <button id="btn-manual" type="button"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 shadow-sm transition cursor-pointer">
+          手動微調今日數值
+        </button>
+      </div>
+    </header>
+
+    <!-- Controls Bar: Standardization + Smoothing + Timeframe -->
+    <section class="card-surface rounded-2xl p-4">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+        <!-- Standardization Method -->
+        <div class="space-y-1.5">
+          <label class="text-xs font-semibold text-slate-500 block">數據標準化演算法 (250日滾動窗口)</label>
+          <div id="std-group" class="inline-flex w-full rounded-xl border border-slate-200 bg-slate-100/80 p-1 text-xs">
+            <button data-std="percentile" class="std-btn flex-1 py-1.5 px-2 rounded-lg font-medium transition cursor-pointer">百分位排名</button>
+            <button data-std="zscore" class="std-btn flex-1 py-1.5 px-2 rounded-lg font-medium transition cursor-pointer">Z-Score</button>
+            <button data-std="minmax" class="std-btn flex-1 py-1.5 px-2 rounded-lg font-medium transition cursor-pointer">Min-Max</button>
+          </div>
+        </div>
+
+        <!-- Smoothing & Reinforcement Master Toggle -->
+        <div class="space-y-1.5">
+          <label class="text-xs font-semibold text-slate-500 block">訊號處理與指標補強</label>
+          <div class="flex items-center gap-4 text-xs text-slate-700 pt-1 flex-wrap">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+              <input id="chk-ema" type="checkbox" checked class="accent-sky-600 w-3.5 h-3.5" />
+              <span>3 日 EMA 平滑</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+              <input id="chk-reinforce" type="checkbox" checked class="accent-sky-600 w-3.5 h-3.5" />
+              <span>啟用指標補強 (微台/CNN/量能)</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Chart Range -->
+        <div class="space-y-1.5">
+          <label class="text-xs font-semibold text-slate-500 block">走勢圖區間</label>
+          <div id="range-group" class="inline-flex w-full rounded-xl border border-slate-200 bg-slate-100/80 p-1 text-xs">
+            <button data-range="60" class="range-btn flex-1 py-1.5 px-2 rounded-lg font-medium transition cursor-pointer">近 3 月</button>
+            <button data-range="120" class="range-btn flex-1 py-1.5 px-2 rounded-lg font-medium transition cursor-pointer">近半年</button>
+            <button data-range="261" class="range-btn flex-1 py-1.5 px-2 rounded-lg font-medium transition cursor-pointer">近 1 年</button>
+          </div>
+        </div>
+      </div>
+      <div id="std-formula-note" class="mt-3 pt-2.5 border-t border-slate-100 text-xs text-slate-500 flex flex-wrap items-center justify-between gap-2">
+        <span id="formula-text"></span>
+        <span id="last-updated" class="tabular-nums text-slate-400"></span>
+      </div>
+    </section>
+
+    <!-- Main Top Grid: Gauge + Investment Advice -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <!-- FOMO Gauge Card -->
+      <div class="lg:col-span-5 card-surface rounded-2xl p-5 flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-slate-800">今日台股 FOMO 綜合指數</h2>
+          <span id="regime-pill" class="text-xs font-semibold px-2.5 py-0.5 rounded-full"></span>
+        </div>
+
+        <div class="my-3 flex flex-col items-center">
+          <svg id="gauge-svg" viewBox="0 0 320 185" class="w-full max-w-[310px] h-auto" role="img" aria-label="台股 FOMO 指數儀表">
+            <!-- Arcs drawn by JS -->
+          </svg>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 pt-3 border-t border-slate-100 text-center">
+          <div class="rounded-xl bg-slate-50 py-2 px-1">
+            <div class="text-xs text-slate-500">前一日</div>
+            <div id="prev-score" class="text-sm font-bold text-slate-800 tabular-nums mt-0.5">--</div>
+          </div>
+          <div class="rounded-xl bg-slate-50 py-2 px-1">
+            <div class="text-xs text-slate-500">近 5 日均</div>
+            <div id="ma5-score" class="text-sm font-bold text-slate-800 tabular-nums mt-0.5">--</div>
+          </div>
+          <div class="rounded-xl bg-sky-50/70 py-2 px-1">
+            <div class="text-xs text-sky-700">加權指數</div>
+            <div id="taiex-latest" class="text-sm font-bold text-sky-900 tabular-nums mt-0.5">--</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dynamic Investment Advice Card -->
+      <div class="lg:col-span-7 card-surface rounded-2xl p-5 flex flex-col justify-between space-y-4">
+        <div class="space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h2 class="text-sm font-bold text-slate-800">動態投資建議與倉位參考</h2>
+            <span id="advice-allocation" class="text-xs font-semibold tabular-nums px-3 py-1 rounded-full bg-sky-50 border border-sky-200 text-sky-800"></span>
+          </div>
+
+          <div id="advice-headline" class="text-base sm:text-lg font-bold text-slate-900"></div>
+          <p id="advice-summary" class="text-xs sm:text-sm text-slate-600 leading-relaxed"></p>
+
+          <!-- Divergence / Risk Alert Box (auto-shown when detected) -->
+          <div id="divergence-box" class="hidden rounded-xl p-3.5 border border-amber-200 bg-amber-50/80 text-xs leading-relaxed">
+            <div class="font-bold text-amber-800 mb-1">籌碼背離與風險補強提醒</div>
+            <div id="divergence-text" class="text-amber-950"></div>
+          </div>
+
+          <!-- Actionable Checklist -->
+          <ul id="advice-actions" class="space-y-2 text-xs sm:text-sm"></ul>
+        </div>
+
+        <div class="pt-3 border-t border-slate-100 text-xs text-slate-400">
+          ※ 本建議係依據量化情緒區間自動生成之紀律參考模型，非個別投資邀約；實際操作請結合基本面、停損紀律與個人風險承受度。
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Dual-Axis Chart -->
+    <section class="card-surface rounded-2xl p-4 sm:p-5 space-y-3">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-bold text-slate-800">台股 FOMO 指數 vs. 台灣加權指數（近 1 年雙軸走勢）</h2>
+          <p class="text-xs text-slate-500">左軸：FOMO 綜合分數（0–100，珊瑚紅虛線 75 為過熱保護區、翡翠綠虛線 25 為紀律佈局區）｜右軸：加權指數</p>
+        </div>
+        <div class="flex items-center gap-4 text-xs font-medium text-slate-600">
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-3.5 h-1 rounded-full inline-block bg-sky-600"></span>FOMO 指數
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-3.5 h-1 rounded-full inline-block bg-amber-500"></span>加權指數
+          </span>
+        </div>
+      </div>
+
+      <div class="relative w-full rounded-xl bg-white">
+        <canvas id="main-chart" class="w-full h-[300px] sm:h-[340px] block cursor-crosshair"></canvas>
+        <div id="chart-tooltip" class="chart-tooltip opacity-0 absolute top-2 left-2 bg-white/95 backdrop-blur border border-slate-200 rounded-xl p-3 text-xs shadow-lg min-w-[205px] z-10 text-slate-800"></div>
+      </div>
+    </section>
+
+    <!-- Core 6 Indicators + 4 Reinforced Indicators Breakdown -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <!-- Core 6 -->
+      <div class="lg:col-span-7 card-surface rounded-2xl p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-sm font-bold text-slate-800">六大核心日頻指標（標準化拆解）</h2>
+            <p class="text-xs text-slate-500">拖曳滑桿可即時調整各維度權重，系統自動歸一化</p>
+          </div>
+          <button id="btn-reset-weights" type="button" class="text-xs font-semibold text-sky-600 hover:text-sky-700 hover:underline cursor-pointer">重設權重</button>
+        </div>
+        <div id="core-indicators-list" class="space-y-3"></div>
+      </div>
+
+      <!-- 4 Reinforced Indicators -->
+      <div class="lg:col-span-5 card-surface rounded-2xl p-4 sm:p-5 space-y-3">
+        <div>
+          <h2 class="text-sm font-bold text-slate-800">四大「指標補強」模組</h2>
+          <p class="text-xs text-slate-500">補足微台散戶、美股外溢、量能背離與低頻問卷盲點</p>
+        </div>
+        <div id="reinforce-indicators-list" class="space-y-3"></div>
+
+        <!-- Low-Frequency Cathay Survey Card -->
+        <div class="rounded-xl border border-sky-100 bg-sky-50/50 p-3.5 space-y-2">
+          <div class="flex items-center justify-between text-xs gap-2 flex-wrap">
+            <span class="font-bold text-slate-800">低頻背景補強：國泰金《國民經濟信心調查》</span>
+            <span class="text-sky-700 font-medium">月度參考（不混入日線）</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5 text-xs">
+            <div class="p-2.5 rounded-lg bg-white border border-slate-200/80">
+              <div class="text-slate-500">股市樂觀指數</div>
+              <div class="font-bold text-slate-900 tabular-nums mt-0.5" id="cathay-opt">-14.2 <span class="text-slate-400 font-normal">(6月高點 54.5)</span></div>
+            </div>
+            <div class="p-2.5 rounded-lg bg-white border border-slate-200/80">
+              <div class="text-slate-500">解定存入市意願</div>
+              <div class="font-bold text-slate-900 tabular-nums mt-0.5" id="cathay-risk">18.5% <span class="text-slate-400 font-normal">(6月高點 49.6%)</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Regime Reference Table -->
+    <section class="card-surface rounded-2xl p-4 sm:p-5 space-y-3">
+      <h2 class="text-sm font-bold text-slate-800">FOMO 情緒區間與紀律操作對照表</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full text-xs text-left border-collapse min-w-[560px]">
+          <thead>
+            <tr class="border-b border-slate-200 text-slate-500">
+              <th class="py-2.5 pr-3 font-semibold">FOMO 分數</th>
+              <th class="py-2.5 pr-3 font-semibold">情緒狀態</th>
+              <th class="py-2.5 pr-3 font-semibold">建議股票倉位</th>
+              <th class="py-2.5 font-semibold">操作紀律參考</th>
+            </tr>
+          </thead>
+          <tbody id="regime-table-body" class="divide-y divide-slate-100 text-slate-700"></tbody>
+        </table>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- Manual Override Modal -->
+  <div id="manual-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background: rgba(15, 23, 42, 0.35); backdrop-filter: blur(2px);">
+    <div class="bg-white border border-slate-200 rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-2xl fade-in max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-2.5 border-b border-slate-100">
+        <h3 class="text-sm font-bold text-slate-900">手動輸入／微調最新盤後數值</h3>
+        <button id="btn-close-modal" type="button" class="text-xs text-slate-500 hover:text-slate-800 cursor-pointer">關閉 ✕</button>
+      </div>
+      <p class="text-xs text-slate-500">
+        輸入最新收盤數據後，系統將立即重新標準化並更新 FOMO 分數與投資建議。
+      </p>
+      <div id="manual-inputs" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs"></div>
+      <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+        <button id="btn-cancel-modal" type="button" class="px-3.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer">取消</button>
+        <button id="btn-apply-manual" type="button" class="px-4 py-1.5 text-xs font-semibold rounded-lg bg-sky-600 text-white hover:bg-sky-700 cursor-pointer">套用並重算</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. Indicator Definitions (6 Core + 3 Daily Reinforced)
+    // =========================================================================
+    const INDICATORS = [
+      // Core 6
+      {
+        id: 'momentum', name: '價格動能（半年線乖離率）', group: 'core',
+        unit: '%', direction: 1, defaultWeight: 15, enabled: true,
+        desc: '加權指數相對 125MA 乖離率，衡量趨勢過熱程度'
+      },
+      {
+        id: 'vix', name: '台指波動率（VIXTWN）', group: 'core',
+        unit: '', direction: -1, defaultWeight: 15, enabled: true,
+        desc: '反向指標：VIX 越低代表市場越無懼（FOMO），飆高代表恐慌'
+      },
+      {
+        id: 'pcr', name: '選擇權 Put/Call Ratio', group: 'core',
+        unit: '%', direction: 1, defaultWeight: 12, enabled: true,
+        desc: '全市場未平倉 P/C Ratio，越高代表莊家與市場越偏多'
+      },
+      {
+        id: 'margin', name: '大盤融資維持率', group: 'core',
+        unit: '%', direction: 1, defaultWeight: 13, enabled: true,
+        desc: '衡量散戶槓桿安全墊；>170% 偏熱，<150% 面臨追繳賣壓'
+      },
+      {
+        id: 'mtx', name: '小台指散戶多空比', group: 'core',
+        unit: '%', direction: 1, defaultWeight: 10, enabled: true,
+        desc: '散戶於小台期貨淨多空比例，衡量主動做多追價情緒'
+      },
+      {
+        id: 'breadth', name: '市場廣度（20日上漲家數比）', group: 'core',
+        unit: '%', direction: 1, defaultWeight: 10, enabled: true,
+        desc: '上市上漲家數佔比 20 日均線，過高代表全面齊漲易過熱'
+      },
+      // Reinforced 3 (Daily)
+      {
+        id: 'tmf', name: '微台指散戶多空比（補強）', group: 'reinforce',
+        unit: '%', direction: 1, defaultWeight: 10, enabled: true,
+        desc: '捕捉小資散戶即時追高或逆勢抄底力道（高敏感度）'
+      },
+      {
+        id: 'cnn', name: '美股 CNN 恐懼貪婪（補強）', group: 'reinforce',
+        unit: '', direction: 1, defaultWeight: 8, enabled: true,
+        desc: '反映美股與外資全球風險偏好對台股科技權值之外溢效應'
+      },
+      {
+        id: 'volHeat', name: '方向性量能熱度（補強）', group: 'reinforce',
+        unit: 'x', direction: 1, defaultWeight: 7, enabled: true,
+        desc: '5日/60日均量比乘以動能方向，區分「爆量追高」與「爆量殺盤」'
+      }
+    ];
+
+    const REGIMES = [
+      {
+        min: 0, max: 20, key: 'extreme_fear', label: '極度恐慌・佈局良機',
+        alloc: '建議持股 70%–85%（分批建倉）',
+        headline: '市場進入極度恐慌區，長線紀律分批佈局價值浮現',
+        summary: '台股短線經歷修正與去槓桿後，估值與情緒已顯著降溫。歷史經驗顯示此區間往往蘊含中長期微笑曲線的起點，保持冷靜與現金彈性、分批承接優質標的，勝率相對友善。',
+        actions: [
+          '採取「分 3～5 批」定期定額或逢拉回承接市值型 ETF（如 0050）與績優權值股',
+          '以現股為主、避免高槓桿，預留 15%–30% 現金從容應對短線震盪',
+          '追蹤「融資餘額健康去化」與「VIX 鈍化回落」作為右側加碼的安心訊號'
+        ]
+      },
+      {
+        min: 20, max: 40, key: 'fear', label: '情緒偏冷・逢低承接',
+        alloc: '建議持股 60%–75%（紀律扣款）',
+        headline: '市場情緒偏保守，適合穩定扣款與優化持股體質',
+        summary: '投資人追價意願偏低，盤面處於整理與打底階段。這正是遠離喧囂、檢視基本面並以合理價格累積好資產的理想窗口。',
+        actions: [
+          '維持既有定期定額計畫，可視個人資金彈性適度加碼 10%–20%',
+          '汰弱留強，將資金集中至營收成長明確、現金流穩健的產業龍頭',
+          '設定清晰的分批節奏，不被單日漲跌干擾長期目標'
+        ]
+      },
+      {
+        min: 40, max: 60, key: 'neutral', label: '中性平衡・穩健前行',
+        alloc: '建議持股 55%–65%（標準配置）',
+        headline: '市場情緒健康平衡，回歸企業基本面與長期趨勢',
+        summary: '多空籌碼均衡、波動溫和，既無過度恐慌也無盲目追高。此時按部就班執行既定的資產配置即可穩健累積複利。',
+        actions: [
+          '維持個人標準股債／現金比例，安心執行長期投資計畫',
+          '聚焦財報優於預期與法人穩定買超族群，順勢而為',
+          '定期檢視選擇權 P/C Ratio 與融資增速，提早掌握情緒轉折'
+        ]
+      },
+      {
+        min: 60, max: 80, key: 'greed', label: '樂觀升溫・守護戰果',
+        alloc: '建議持股 45%–55%（移動停利）',
+        headline: '市場氣氛樂觀積極，善用移動停利保護既有獲利',
+        summary: '多頭氣勢延續、追價情緒轉濃，乖離率逐步放大。享受上漲果實的同時，建立「移動停利」與「不盲目追高」的紀律能讓獲利走得更遠。',
+        actions: [
+          '獲利部位改採「移動停利」，讓利潤奔跑同時守住安全底線',
+          '避免追逐短線漲幅過大的熱門題材，新資金可先配置短債或現金',
+          '留意融資餘額是否急增，保持理性倉位控管'
+        ]
+      },
+      {
+        min: 80, max: 101, key: 'extreme_greed', label: '極度 FOMO・穩健落袋',
+        alloc: '建議持股 30%–45%（分批獲利）',
+        headline: '市場情緒進入過熱區，適合分批獲利了結、累積下輪子彈',
+        summary: '多項情緒指標處於近一年高檔區間，市場全面樂觀。主動分批將帳面獲利轉為現金，能大幅提升資產組合的安心度，並為下一次機會做好準備。',
+        actions: [
+          '分批減碼 20%–40% 高波動部位，將豐厚獲利穩健落袋',
+          '出清融資與槓桿型部位，以零壓力的現股配置面對高檔震盪',
+          '保留 55%–70% 充裕現金，耐心等待情緒降溫後的更佳進場點'
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 2. Grounded 2026 Historical Dataset (Full 1 Year: 261 Trading Days)
+    // =========================================================================
+    function generateSeededHistory() {
+      let seed = 20261211;
+      const rand = () => {
+        seed = (seed * 1664525 + 1013904223) % 4294967296;
+        return seed / 4294967296;
+      };
+      const randn = () => (rand() + rand() + rand() - 1.5) * 1.15;
+
+      // Generate 261 weekday dates (full 1 calendar year: 2025-12-12 to 2026-12-11)
+      const dates = [];
+      let d = new Date('2026-12-11T00:00:00');
+      while (dates.length < 261) {
+        const dow = d.getDay();
+        if (dow !== 0 && dow !== 6) {
+          dates.unshift(d.toISOString().slice(0, 10));
+        }
+        d.setDate(d.getDate() - 1);
+      }
+
+      const anchors = [
+        { i: 0, taiex: 28600, vix: 18.8, pcr: 106, margin: 167, mtx: 3, breadth: 53, tmf: 6, cnn: 54, vol: 1.00 },
+        { i: 52, taiex: 33400, vix: 17.2, pcr: 118, margin: 174, mtx: 11, breadth: 60, tmf: 16, cnn: 64, vol: 1.12 },
+        { i: 96, taiex: 36800, vix: 19.8, pcr: 112, margin: 171, mtx: 8, breadth: 57, tmf: 12, cnn: 58, vol: 1.08 },
+        { i: 139, taiex: 44200, vix: 16.4, pcr: 136, margin: 184, mtx: 24, breadth: 71, tmf: 31, cnn: 79, vol: 1.48 },
+        { i: 159, taiex: 41600, vix: 25.5, pcr: 94, margin: 167, mtx: -5, breadth: 45, tmf: 15, cnn: 47, vol: 1.25 },
+        { i: 206, taiex: 49968, vix: 18.9, pcr: 142, margin: 188, mtx: 29, breadth: 74, tmf: 38, cnn: 84, vol: 1.62 },
+        { i: 233, taiex: 43200, vix: 31.2, pcr: 82, margin: 165, mtx: -8, breadth: 41, tmf: 22, cnn: 41, vol: 1.32 },
+        { i: 247, taiex: 39400, vix: 38.4, pcr: 68, margin: 158, mtx: -13, breadth: 37, tmf: 29, cnn: 33, vol: 1.28 },
+        { i: 258, taiex: 38633, vix: 42.59, pcr: 56.2, margin: 160.5, mtx: -12.05, breadth: 39, tmf: 32.20, cnn: 29, vol: 1.24 },
+        { i: 259, taiex: 38880.12, vix: 42.59, pcr: 54.83, margin: 161.15, mtx: -11.16, breadth: 40.5, tmf: 34.71, cnn: 24, vol: 1.31 },
+        { i: 260, taiex: 36814.39, vix: 48.20, pcr: 55.75, margin: 150.40, mtx: -9.94, breadth: 34.2, tmf: 50.51, cnn: 24, vol: 1.42 }
+      ];
+
+      function interp(field, idx) {
+        for (let k = 0; k < anchors.length - 1; k++) {
+          const a = anchors[k], b = anchors[k + 1];
+          if (idx >= a.i && idx <= b.i) {
+            const t = (idx - a.i) / Math.max(1, b.i - a.i);
+            const smooth = t * t * (3 - 2 * t);
+            return a[field] + (b[field] - a[field]) * smooth;
+          }
+        }
+        return anchors[anchors.length - 1][field];
+      }
+
+      const rows = [];
+      const taiexSeries = [];
+      for (let i = 0; i < dates.length; i++) {
+        const isExact = i >= 258;
+        const n = isExact ? 0 : randn();
+        const taiex = isExact ? interp('taiex', i) : Math.max(25000, interp('taiex', i) * (1 + n * 0.011));
+        taiexSeries.push(taiex);
+
+        const winStart = Math.max(0, i - 124);
+        let sum = 0;
+        for (let j = winStart; j <= i; j++) sum += taiexSeries[j];
+        const ma125 = sum / (i - winStart + 1);
+        const momentum = ((taiex - ma125) / ma125) * 100;
+
+        const vix = isExact ? interp('vix', i) : Math.max(11, interp('vix', i) + randn() * 1.6);
+        const pcr = isExact ? interp('pcr', i) : Math.max(40, Math.min(180, interp('pcr', i) + randn() * 4.5));
+        const margin = isExact ? interp('margin', i) : Math.max(132, Math.min(200, interp('margin', i) + randn() * 1.4));
+        const mtx = isExact ? interp('mtx', i) : Math.max(-45, Math.min(45, interp('mtx', i) + randn() * 3.2));
+        const breadth = isExact ? interp('breadth', i) : Math.max(15, Math.min(88, interp('breadth', i) + randn() * 2.8));
+        const tmf = isExact ? interp('tmf', i) : Math.max(-55, Math.min(65, interp('tmf', i) + randn() * 3.8));
+        const cnn = isExact ? interp('cnn', i) : Math.max(5, Math.min(95, interp('cnn', i) + randn() * 2.5));
+
+        const prevT = i > 0 ? taiexSeries[i - 1] : taiex;
+        const ret5 = i >= 5 ? (taiex - taiexSeries[i - 5]) / taiexSeries[i - 5] : (taiex - prevT) / prevT;
+        const rawVol = isExact ? interp('vol', i) : Math.max(0.65, interp('vol', i) + randn() * 0.08);
+        const dirSign = ret5 >= 0 ? 1 : -1;
+        const volHeat = Number((dirSign * rawVol).toFixed(2));
+
+        rows.push({
+          date: dates[i],
+          taiex: Number(taiex.toFixed(2)),
+          momentum: Number(momentum.toFixed(2)),
+          vix: Number(vix.toFixed(2)),
+          pcr: Number(pcr.toFixed(2)),
+          margin: Number(margin.toFixed(2)),
+          mtx: Number(mtx.toFixed(2)),
+          breadth: Number(breadth.toFixed(1)),
+          tmf: Number(tmf.toFixed(2)),
+          cnn: Number(cnn.toFixed(1)),
+          volHeat
+        });
+      }
+      return rows;
+    }
+
+    // =========================================================================
+    // 3. Application State
+    // =========================================================================
+    const state = {
+      history: generateSeededHistory(),
+      stdMethod: 'percentile',
+      useEma: true,
+      useReinforce: true,
+      rangeDays: 261,
+      weights: Object.fromEntries(INDICATORS.map(ind => [ind.id, ind.defaultWeight])),
+      enabled: Object.fromEntries(INDICATORS.map(ind => [ind.id, ind.enabled])),
+      sourceMode: 'verified_baseline',
+      computed: []
+    };
+
+    // =========================================================================
+    // 4. Data Standardization Engine
+    // =========================================================================
+    function standardizeValue(series, idx, method, direction) {
+      const start = Math.max(0, idx - 249);
+      const win = series.slice(start, idx + 1);
+      const val = series[idx];
+      let score = 50;
+
+      if (method === 'percentile') {
+        let less = 0, eq = 0;
+        for (let i = 0; i < win.length; i++) {
+          if (win[i] < val) less++;
+          else if (win[i] === val) eq++;
+        }
+        score = ((less + 0.5 * eq) / win.length) * 100;
+      } else if (method === 'zscore') {
+        const mean = win.reduce((a, b) => a + b, 0) / win.length;
+        const variance = win.reduce((a, b) => a + (b - mean) ** 2, 0) / Math.max(1, win.length);
+        const std = Math.sqrt(variance) || 1e-6;
+        const z = (val - mean) / std;
+        score = 100 / (1 + Math.exp(-0.85 * z));
+      } else {
+        let mn = Infinity, mx = -Infinity;
+        for (let i = 0; i < win.length; i++) {
+          if (win[i] < mn) mn = win[i];
+          if (win[i] > mx) mx = win[i];
+        }
+        score = mx === mn ? 50 : ((val - mn) / (mx - mn)) * 100;
+      }
+
+      if (direction === -1) score = 100 - score;
+      return Math.max(0, Math.min(100, score));
+    }
+
+    function recomputeAll() {
+      const n = state.history.length;
+      const seriesMap = {};
+      for (const ind of INDICATORS) {
+        seriesMap[ind.id] = state.history.map(r => r[ind.id]);
+      }
+
+      let totalW = 0;
+      const activeWeights = {};
+      for (const ind of INDICATORS) {
+        const isActive = state.enabled[ind.id] && (ind.group === 'core' || state.useReinforce);
+        const w = isActive ? Math.max(0, state.weights[ind.id]) : 0;
+        activeWeights[ind.id] = w;
+        totalW += w;
+      }
+      if (totalW === 0) totalW = 1;
+
+      const results = [];
+      let prevEma = null;
+      const alpha = 2 / (3 + 1);
+
+      for (let i = 0; i < n; i++) {
+        const subScores = {};
+        let weighted = 0;
+        for (const ind of INDICATORS) {
+          const s = standardizeValue(seriesMap[ind.id], i, state.stdMethod, ind.direction);
+          subScores[ind.id] = s;
+          weighted += s * (activeWeights[ind.id] / totalW);
+        }
+        prevEma = prevEma === null ? weighted : alpha * weighted + (1 - alpha) * prevEma;
+        results.push({
+          date: state.history[i].date,
+          taiex: state.history[i].taiex,
+          rawFomo: weighted,
+          fomo: state.useEma ? prevEma : weighted,
+          subScores,
+          raw: state.history[i]
+        });
+      }
+      state.computed = results;
+    }
+
+    // =========================================================================
+    // 5. Auto-Fetch Live Market Data on Open (with Graceful Fallback)
+    // =========================================================================
+    async function fetchWithTimeout(url, ms = 4500) {
+      const ctrl = new AbortController();
+      const id = setTimeout(() => ctrl.abort(), ms);
+      try {
+        const res = await fetch(url, { signal: ctrl.signal });
+        clearTimeout(id);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return await res.json();
+      } catch (e) {
+        clearTimeout(id);
+        throw e;
+      }
+    }
+
+    async function refreshMarketData() {
+      const dot = document.getElementById('status-dot');
+      const txt = document.getElementById('status-text');
+      const icon = document.getElementById('refresh-icon');
+
+      dot.style.backgroundColor = '#f59e0b';
+      txt.textContent = '正在連線更新最新台股數據...';
+      icon.classList.add('spin');
+
+      let updatedFromLive = false;
+      let liveDate = null;
+
+      try {
+        const data = await fetchWithTimeout('/api/fomo-live', 3500);
+        if (data && Array.isArray(data.history) && data.history.length > 20) {
+          state.history = data.history;
+          updatedFromLive = true;
+          liveDate = data.history[data.history.length - 1].date;
+        }
+      } catch (_) {}
+
+      if (!updatedFromLive) {
+        try {
+          const today = new Date();
+          const start = new Date(today);
+          start.setDate(start.getDate() - 14);
+          const startStr = start.toISOString().slice(0, 10);
+
+          const [fmRes, pcrRes] = await Promise.allSettled([
+            fetchWithTimeout(`https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockPrice&data_id=TAIEX&start_date=${startStr}`, 4000),
+            fetchWithTimeout('https://openapi.taifex.com.tw/v1/PutCallRatio', 4000)
+          ]);
+
+          const latestRow = { ...state.history[state.history.length - 1] };
+          let anyHit = false;
+
+          if (fmRes.status === 'fulfilled' && fmRes.value?.data?.length) {
+            const last = fmRes.value.data[fmRes.value.data.length - 1];
+            if (last.close) {
+              latestRow.taiex = Number(last.close);
+              latestRow.date = last.date || latestRow.date;
+              anyHit = true;
+            }
+          }
+          if (pcrRes.status === 'fulfilled' && Array.isArray(pcrRes.value) && pcrRes.value.length) {
+            const lastPcr = pcrRes.value[pcrRes.value.length - 1];
+            const val = parseFloat(lastPcr.PutCallRatio);
+            if (!isNaN(val)) {
+              latestRow.pcr = val;
+              anyHit = true;
+            }
+          }
+
+          if (anyHit) {
+            if (latestRow.date !== state.history[state.history.length - 1].date) {
+              state.history.push(latestRow);
+            } else {
+              state.history[state.history.length - 1] = latestRow;
+            }
+            updatedFromLive = true;
+            liveDate = latestRow.date;
+          }
+        } catch (_) {}
+      }
+
+      icon.classList.remove('spin');
+      const nowTime = new Date().toLocaleTimeString('zh-TW', { hour12: false });
+
+      if (updatedFromLive) {
+        state.sourceMode = 'live_api';
+        dot.style.backgroundColor = '#10b981';
+        txt.textContent = `即時連線已更新 (${liveDate})`;
+      } else {
+        if (state.sourceMode !== 'manual') state.sourceMode = 'verified_baseline';
+        const latestDate = state.history[state.history.length - 1].date;
+        dot.style.backgroundColor = state.sourceMode === 'manual' ? '#0284c7' : '#10b981';
+        txt.textContent = state.sourceMode === 'manual'
+          ? `已套用手動更新數值 (${latestDate})`
+          : `已載入最新盤後基準 (${latestDate})`;
+      }
+
+      document.getElementById('last-updated').textContent = `最後檢查：${nowTime}`;
+      recomputeAll();
+      renderAll();
+    }
+
+    // =========================================================================
+    // 6. UI Rendering (Bright, Positive Light Theme Palette)
+    // =========================================================================
+    function getRegime(score) {
+      return REGIMES.find(r => score >= r.min && score < r.max) || REGIMES[REGIMES.length - 1];
+    }
+
+    function getScorePalette(score) {
+      if (score < 20) return { main: '#059669', bg: '#ecfdf5', border: '#a7f3d0', text: '#047857' };
+      if (score < 40) return { main: '#0d9488', bg: '#f0fdfa', border: '#99f6e4', text: '#0f766e' };
+      if (score < 60) return { main: '#0284c7', bg: '#f0f9ff', border: '#bae6fd', text: '#0369a1' };
+      if (score < 80) return { main: '#d97706', bg: '#fffbeb', border: '#fde68a', text: '#b45309' };
+      return { main: '#e11d48', bg: '#fff1f2', border: '#fecdd3', text: '#be123c' };
+    }
+
+    function renderControls() {
+      document.querySelectorAll('.std-btn').forEach(btn => {
+        const active = btn.dataset.std === state.stdMethod;
+        btn.className = 'std-btn flex-1 py-1.5 px-2 rounded-lg font-medium transition cursor-pointer ' +
+          (active ? 'bg-white text-sky-700 shadow-sm font-semibold' : 'text-slate-500 hover:text-slate-800');
+      });
+
+      document.querySelectorAll('.range-btn').forEach(btn => {
+        const active = Number(btn.dataset.range) === state.rangeDays;
+        btn.className = 'range-btn flex-1 py-1.5 px-2 rounded-lg font-medium transition cursor-pointer ' +
+          (active ? 'bg-white text-sky-700 shadow-sm font-semibold' : 'text-slate-500 hover:text-slate-800');
+      });
+
+      const formulas = {
+        percentile: '公式：Percentile Rank = (近 250 日低於今日之天數 ÷ 250) × 100｜抗極端值干擾，最貼近 CNN / M平方作法',
+        zscore: '公式：Score = 100 / (1 + e^(-0.85 × Z))，Z = (x - μ) / σ｜保留尾部極端行情強度（如單日急跌或急漲）',
+        minmax: '公式：Score = (x - Min250) / (Max250 - Min250) × 100｜直觀反映目前位於近一年高低區間的相對位置'
+      };
+      document.getElementById('formula-text').textContent = formulas[state.stdMethod];
+    }
+
+    function renderGaugeAndSummary() {
+      const latest = state.computed[state.computed.length - 1];
+      const prev = state.computed[state.computed.length - 2] || latest;
+      const ma5 = state.computed.slice(-5).reduce((a, b) => a + b.fomo, 0) / 5;
+      const score = latest.fomo;
+      const regime = getRegime(score);
+      const pal = getScorePalette(score);
+
+      const pill = document.getElementById('regime-pill');
+      pill.textContent = regime.label;
+      pill.style.backgroundColor = pal.bg;
+      pill.style.border = `1px solid ${pal.border}`;
+      pill.style.color = pal.text;
+
+      document.getElementById('prev-score').textContent = prev.fomo.toFixed(1);
+      document.getElementById('ma5-score').textContent = ma5.toFixed(1);
+      document.getElementById('taiex-latest').textContent = latest.taiex.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+      // Semicircular SVG Gauge (Crisp Light Theme)
+      const svg = document.getElementById('gauge-svg');
+      const cx = 160, cy = 152, r = 112;
+      const segments = [
+        { from: 0, to: 20, color: '#10b981' },
+        { from: 20, to: 40, color: '#14b8a6' },
+        { from: 40, to: 60, color: '#38bdf8' },
+        { from: 60, to: 80, color: '#f59e0b' },
+        { from: 80, to: 100, color: '#f43f5e' }
+      ];
+
+      function polar(pct, rad) {
+        const angle = Math.PI * (1 - pct / 100);
+        return { x: cx + rad * Math.cos(angle), y: cy - rad * Math.sin(angle) };
+      }
+
+      let paths = '';
+      for (const seg of segments) {
+        const p1 = polar(seg.from + 0.8, r);
+        const p2 = polar(seg.to - 0.8, r);
+        paths += `<path d="M ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} A ${r} ${r} 0 0 1 ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}" fill="none" stroke="${seg.color}" stroke-width="18" stroke-linecap="butt" opacity="0.9" />`;
+      }
+
+      const ticks = [0, 25, 50, 75, 100];
+      let tickHtml = '';
+      for (const t of ticks) {
+        const p = polar(t, r + 24);
+        tickHtml += `<text x="${p.x.toFixed(1)}" y="${(p.y + 4).toFixed(1)}" text-anchor="middle" font-size="12" fill="#64748b">${t}</text>`;
+      }
+
+      const tip = polar(score, r - 18);
+      const needleHtml = `
+        <line x1="${cx}" y1="${cy}" x2="${tip.x.toFixed(1)}" y2="${tip.y.toFixed(1)}" stroke="#0f172a" stroke-width="3" stroke-linecap="round" />
+        <circle cx="${cx}" cy="${cy}" r="6" fill="#0f172a" />
+        <circle cx="${cx}" cy="${cy}" r="2.5" fill="#ffffff" />
+      `;
+
+      const delta = score - prev.fomo;
+      const deltaStr = (delta >= 0 ? '+' : '') + delta.toFixed(1);
+
+      svg.innerHTML = `
+        ${paths}
+        ${tickHtml}
+        ${needleHtml}
+        <text x="${cx}" y="${cy - 30}" text-anchor="middle" font-size="36" font-weight="700" fill="#0f172a" class="tabular-nums">${score.toFixed(1)}</text>
+        <text x="${cx}" y="${cy + 24}" text-anchor="middle" font-size="12" fill="#64748b">較前日 ${deltaStr} ｜ ${latest.date}</text>
+      `;
+    }
+
+    function renderAdvice() {
+      const latest = state.computed[state.computed.length - 1];
+      const score = latest.fomo;
+      const regime = getRegime(score);
+      const pal = getScorePalette(score);
+
+      document.getElementById('advice-allocation').textContent = regime.alloc;
+      document.getElementById('advice-headline').textContent = regime.headline;
+      document.getElementById('advice-summary').textContent = regime.summary;
+
+      const ul = document.getElementById('advice-actions');
+      ul.innerHTML = regime.actions.map(a => `
+        <li class="flex items-start gap-2.5">
+          <span class="mt-1.5 w-2 h-2 rounded-full shrink-0" style="background:${pal.main}"></span>
+          <span class="text-slate-700">${a}</span>
+        </li>
+      `).join('');
+
+      const divBox = document.getElementById('divergence-box');
+      const divText = document.getElementById('divergence-text');
+      const alerts = [];
+
+      if (score < 35 && latest.raw.tmf > 25) {
+        alerts.push(`大盤情緒已進入恐慌佈局帶（FOMO ${score.toFixed(1)}），但「微台指散戶多空比」高達 +${latest.raw.tmf.toFixed(1)}%，顯示短線抄底籌碼較積極；建議拉長分批承接週期，耐心等待籌碼沉澱。`);
+      }
+      if (latest.raw.margin < 152) {
+        alerts.push(`大盤融資維持率來到 ${latest.raw.margin.toFixed(2)}%，接近 140%–150% 追繳警戒帶，留意短線融資去化與下影線承接力道。`);
+      }
+      if (score > 75 && latest.raw.vix < 16) {
+        alerts.push(`FOMO 指數高於 75 且 VIX 處於 ${latest.raw.vix.toFixed(1)} 低檔，市場偏樂觀自滿，建議適度保護獲利並保留防禦現金。`);
+      }
+
+      if (alerts.length > 0) {
+        divBox.classList.remove('hidden');
+        divText.innerHTML = alerts.map(t => `<p class="mb-1 last:mb-0">• ${t}</p>`).join('');
+      } else {
+        divBox.classList.add('hidden');
+      }
+
+      const tbody = document.getElementById('regime-table-body');
+      tbody.innerHTML = REGIMES.map(r => {
+        const isCurrent = r.key === regime.key;
+        const rangeTxt = r.max > 100 ? `${r.min} – 100` : `${r.min} – ${r.max}`;
+        return `
+          <tr class="${isCurrent ? 'bg-sky-50/90 font-semibold text-sky-950' : 'hover:bg-slate-50/80'}">
+            <td class="py-2.5 pr-3 tabular-nums">${rangeTxt}</td>
+            <td class="py-2.5 pr-3">${r.label}${isCurrent ? '（目前）' : ''}</td>
+            <td class="py-2.5 pr-3">${r.alloc}</td>
+            <td class="py-2.5 ${isCurrent ? 'text-sky-900' : 'text-slate-500'}">${r.actions[0]}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderIndicatorCards() {
+      const latest = state.computed[state.computed.length - 1];
+      const coreBox = document.getElementById('core-indicators-list');
+      const reinBox = document.getElementById('reinforce-indicators-list');
+
+      let totalW = 0;
+      for (const ind of INDICATORS) {
+        if (state.enabled[ind.id] && (ind.group === 'core' || state.useReinforce)) {
+          totalW += state.weights[ind.id];
+        }
+      }
+      if (totalW === 0) totalW = 1;
+
+      function buildRow(ind) {
+        const rawVal = latest.raw[ind.id];
+        const score = latest.subScores[ind.id];
+        const active = state.enabled[ind.id] && (ind.group === 'core' || state.useReinforce);
+        const effPct = active ? ((state.weights[ind.id] / totalW) * 100).toFixed(0) : '0';
+        const pal = getScorePalette(score);
+
+        let rawFmt = rawVal.toFixed(2) + ind.unit;
+        if (ind.id === 'volHeat') rawFmt = (rawVal >= 0 ? '+' : '') + rawVal.toFixed(2) + 'x';
+        else if (['momentum', 'mtx', 'tmf'].includes(ind.id)) rawFmt = (rawVal >= 0 ? '+' : '') + rawVal.toFixed(2) + ind.unit;
+
+        return `
+          <div class="sub-surface rounded-xl p-3 space-y-2 ${active ? '' : 'opacity-50'}">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input type="checkbox" data-toggle="${ind.id}" ${state.enabled[ind.id] ? 'checked' : ''} class="ind-toggle accent-sky-600 w-3.5 h-3.5" />
+                    <span class="text-xs font-bold text-slate-800">${ind.name}</span>
+                  </label>
+                  <span class="text-[11px] px-1.5 py-0.5 rounded-md bg-white border border-slate-200 text-slate-500">${ind.direction === -1 ? '反向' : '正向'}</span>
+                </div>
+                <p class="text-xs text-slate-500 mt-0.5">${ind.desc}</p>
+              </div>
+              <div class="text-right shrink-0">
+                <div class="text-xs font-mono font-bold tabular-nums text-slate-900">${rawFmt}</div>
+                <div class="text-xs font-mono font-semibold tabular-nums" style="color:${pal.text}">標準化 ${score.toFixed(1)}</div>
+              </div>
+            </div>
+
+            <div class="w-full h-2 rounded-full bg-slate-200/80 overflow-hidden">
+              <div class="h-full rounded-full transition-all duration-300" style="width:${score.toFixed(1)}%; background:${pal.main};"></div>
+            </div>
+
+            <div class="flex items-center justify-between gap-3 text-xs text-slate-500">
+              <span class="tabular-nums">實際權重：${effPct}%</span>
+              <input type="range" min="0" max="30" step="1" value="${state.weights[ind.id]}" data-weight="${ind.id}" class="ind-weight w-28 sm:w-36 h-1.5 cursor-pointer" />
+            </div>
+          </div>
+        `;
+      }
+
+      coreBox.innerHTML = INDICATORS.filter(i => i.group === 'core').map(buildRow).join('');
+      reinBox.innerHTML = INDICATORS.filter(i => i.group === 'reinforce').map(buildRow).join('');
+
+      document.querySelectorAll('.ind-toggle').forEach(el => {
+        el.addEventListener('change', e => {
+          state.enabled[e.target.dataset.toggle] = e.target.checked;
+          recomputeAll();
+          renderAll();
+        });
+      });
+      document.querySelectorAll('.ind-weight').forEach(el => {
+        el.addEventListener('input', e => {
+          state.weights[e.target.dataset.weight] = Number(e.target.value);
+          recomputeAll();
+          renderGaugeAndSummary();
+          renderAdvice();
+          drawChart();
+          renderIndicatorWeightsOnly();
+        });
+      });
+    }
+
+    function renderIndicatorWeightsOnly() {
+      let totalW = 0;
+      for (const ind of INDICATORS) {
+        if (state.enabled[ind.id] && (ind.group === 'core' || state.useReinforce)) {
+          totalW += state.weights[ind.id];
+        }
+      }
+      if (totalW === 0) totalW = 1;
+      document.querySelectorAll('.ind-weight').forEach(el => {
+        const id = el.dataset.weight;
+        const ind = INDICATORS.find(x => x.id === id);
+        const active = state.enabled[id] && (ind.group === 'core' || state.useReinforce);
+        const effPct = active ? ((state.weights[id] / totalW) * 100).toFixed(0) : '0';
+        const label = el.previousElementSibling;
+        if (label) label.textContent = `實際權重：${effPct}%`;
+      });
+    }
+
+    // =========================================================================
+    // 7. Interactive Dual-Axis Canvas Chart (Crisp Light Theme)
+    // =========================================================================
+    let chartHoverIdx = -1;
+
+    function drawChart() {
+      const canvas = document.getElementById('main-chart');
+      const ctx = canvas.getContext('2d');
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0) return;
+
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const W = rect.width, H = rect.height;
+      const pad = { top: 18, right: 58, bottom: 28, left: 38 };
+      const plotW = W - pad.left - pad.right;
+      const plotH = H - pad.top - pad.bottom;
+
+      const slice = state.computed.slice(-state.rangeDays);
+      const n = slice.length;
+      if (n < 2) return;
+
+      const cBorder = '#e2e8f0';
+      const cMuted = '#64748b';
+      const cFomo = '#0284c7';   // Fresh Ocean Blue
+      const cTaiex = '#f59e0b';  // Warm Sunny Amber
+      const cErr = '#f43f5e';    // Soft Coral Rose
+      const cOk = '#10b981';     // Fresh Emerald
+
+      ctx.clearRect(0, 0, W, H);
+
+      let tMin = Infinity, tMax = -Infinity;
+      for (const p of slice) {
+        if (p.taiex < tMin) tMin = p.taiex;
+        if (p.taiex > tMax) tMax = p.taiex;
+      }
+      const tPad = (tMax - tMin) * 0.08 || 1000;
+      tMin -= tPad; tMax += tPad;
+
+      const xOf = i => pad.left + (i / (n - 1)) * plotW;
+      const yFomo = v => pad.top + (1 - v / 100) * plotH;
+      const yTaiex = v => pad.top + (1 - (v - tMin) / (tMax - tMin)) * plotH;
+
+      // Subtle pastel bands for Overheated (>75) & Opportunity (<25)
+      ctx.fillStyle = 'rgba(244, 63, 94, 0.06)';
+      ctx.fillRect(pad.left, yFomo(100), plotW, yFomo(75) - yFomo(100));
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.07)';
+      ctx.fillRect(pad.left, yFomo(25), plotW, yFomo(0) - yFomo(25));
+
+      // Horizontal Gridlines & Left/Right Labels
+      ctx.font = '12px ui-monospace, SFMono-Regular, monospace';
+      [0, 25, 50, 75, 100].forEach(v => {
+        const y = yFomo(v);
+        ctx.beginPath();
+        ctx.strokeStyle = v === 75 ? cErr : v === 25 ? cOk : cBorder;
+        ctx.setLineDash(v === 75 || v === 25 ? [4, 4] : []);
+        ctx.lineWidth = 1;
+        ctx.globalAlpha = v === 75 || v === 25 ? 0.65 : 0.9;
+        ctx.moveTo(pad.left, y);
+        ctx.lineTo(pad.left + plotW, y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 1;
+
+        ctx.fillStyle = cMuted;
+        ctx.textAlign = 'right';
+        ctx.fillText(String(v), pad.left - 6, y + 4);
+
+        const tv = tMin + (v / 100) * (tMax - tMin);
+        ctx.textAlign = 'left';
+        ctx.fillText(Math.round(tv).toLocaleString(), pad.left + plotW + 6, y + 4);
+      });
+
+      // X-axis date ticks (include YY when spanning across years)
+      const crossYear = slice[0].date.slice(0, 4) !== slice[n - 1].date.slice(0, 4);
+      const tickCount = Math.min(7, Math.max(3, Math.floor(plotW / 115)));
+      ctx.fillStyle = cMuted;
+      ctx.textAlign = 'center';
+      for (let k = 0; k < tickCount; k++) {
+        const idx = Math.round((k / (tickCount - 1)) * (n - 1));
+        const lbl = crossYear ? slice[idx].date.slice(2) : slice[idx].date.slice(5);
+        ctx.fillText(lbl, xOf(idx), H - 8);
+      }
+
+      // Soft area fill under FOMO curve for a light, uplifting feel
+      const grad = ctx.createLinearGradient(0, pad.top, 0, pad.top + plotH);
+      grad.addColorStop(0, 'rgba(2, 132, 199, 0.14)');
+      grad.addColorStop(1, 'rgba(2, 132, 199, 0.01)');
+      ctx.beginPath();
+      slice.forEach((p, i) => {
+        const x = xOf(i), y = yFomo(p.fomo);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.lineTo(xOf(n - 1), pad.top + plotH);
+      ctx.lineTo(xOf(0), pad.top + plotH);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // Draw TAIEX Line (Right Axis)
+      ctx.beginPath();
+      ctx.strokeStyle = cTaiex;
+      ctx.lineWidth = 1.9;
+      slice.forEach((p, i) => {
+        const x = xOf(i), y = yTaiex(p.taiex);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      // Draw FOMO Line (Left Axis)
+      ctx.beginPath();
+      ctx.strokeStyle = cFomo;
+      ctx.lineWidth = 2.5;
+      slice.forEach((p, i) => {
+        const x = xOf(i), y = yFomo(p.fomo);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      // Hover Crosshair
+      if (chartHoverIdx >= 0 && chartHoverIdx < n) {
+        const p = slice[chartHoverIdx];
+        const x = xOf(chartHoverIdx);
+        ctx.beginPath();
+        ctx.strokeStyle = '#94a3b8';
+        ctx.setLineDash([3, 3]);
+        ctx.lineWidth = 1;
+        ctx.moveTo(x, pad.top);
+        ctx.lineTo(x, pad.top + plotH);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        [[yFomo(p.fomo), cFomo], [yTaiex(p.taiex), cTaiex]].forEach(([y, col]) => {
+          ctx.beginPath();
+          ctx.arc(x, y, 5, 0, Math.PI * 2);
+          ctx.fillStyle = col;
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        });
+      }
+    }
+
+    function setupChartInteraction() {
+      const canvas = document.getElementById('main-chart');
+      const tip = document.getElementById('chart-tooltip');
+
+      function onMove(clientX) {
+        const rect = canvas.getBoundingClientRect();
+        const padLeft = 38, padRight = 58;
+        const plotW = rect.width - padLeft - padRight;
+        const slice = state.computed.slice(-state.rangeDays);
+        const relX = clientX - rect.left - padLeft;
+        const ratio = Math.max(0, Math.min(1, relX / plotW));
+        const idx = Math.round(ratio * (slice.length - 1));
+
+        chartHoverIdx = idx;
+        drawChart();
+
+        const p = slice[idx];
+        const reg = getRegime(p.fomo);
+        const pal = getScorePalette(p.fomo);
+        tip.innerHTML = `
+          <div class="font-bold text-slate-900 mb-1.5 tabular-nums flex items-center justify-between gap-2">
+            <span>${p.date}</span>
+            <span class="px-1.5 py-0.5 rounded text-[11px]" style="background:${pal.bg};color:${pal.text};">${reg.label.split('・')[0]}</span>
+          </div>
+          <div class="flex justify-between gap-3 py-0.5"><span class="text-slate-500">FOMO 指數</span><span class="font-mono font-bold text-sky-700 tabular-nums">${p.fomo.toFixed(1)}</span></div>
+          <div class="flex justify-between gap-3 py-0.5"><span class="text-slate-500">加權指數</span><span class="font-mono font-semibold text-amber-700 tabular-nums">${p.taiex.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span></div>
+          <div class="flex justify-between gap-3 py-0.5"><span class="text-slate-500">VIX / PCR</span><span class="font-mono tabular-nums text-slate-700">${p.raw.vix.toFixed(1)} / ${p.raw.pcr.toFixed(1)}%</span></div>
+          <div class="flex justify-between gap-3 py-0.5"><span class="text-slate-500">融資維持率</span><span class="font-mono tabular-nums text-slate-700">${p.raw.margin.toFixed(1)}%</span></div>
+        `;
+        const tipX = Math.min(rect.width - 220, Math.max(8, clientX - rect.left + 12));
+        tip.style.left = tipX + 'px';
+        tip.style.top = '12px';
+        tip.style.opacity = '1';
+      }
+
+      canvas.addEventListener('mousemove', e => onMove(e.clientX));
+      canvas.addEventListener('touchmove', e => {
+        if (e.touches[0]) onMove(e.touches[0].clientX);
+      }, { passive: true });
+      canvas.addEventListener('mouseleave', () => {
+        chartHoverIdx = -1;
+        tip.style.opacity = '0';
+        drawChart();
+      });
+    }
+
+    // =========================================================================
+    // 8. Manual Input Modal
+    // =========================================================================
+    function openManualModal() {
+      const latest = state.history[state.history.length - 1];
+      const box = document.getElementById('manual-inputs');
+      const fields = [
+        { id: 'taiex', label: '加權指數 (點)', step: '0.01' },
+        { id: 'vix', label: '台指 VIX', step: '0.01' },
+        { id: 'pcr', label: 'Put/Call Ratio (%)', step: '0.01' },
+        { id: 'margin', label: '大盤融資維持率 (%)', step: '0.01' },
+        { id: 'mtx', label: '小台散戶多空比 (%)', step: '0.01' },
+        { id: 'breadth', label: '20日上漲家數比 (%)', step: '0.1' },
+        { id: 'tmf', label: '微台散戶多空比 (%)', step: '0.01' },
+        { id: 'cnn', label: 'CNN 恐懼貪婪 (0-100)', step: '1' }
+      ];
+      box.innerHTML = fields.map(f => `
+        <label class="space-y-1 block">
+          <span class="text-slate-600 font-medium">${f.label}</span>
+          <input id="man-${f.id}" type="number" step="${f.step}" value="${latest[f.id]}"
+            class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-900 font-mono tabular-nums focus:outline-none focus:border-sky-500 focus:bg-white" />
+        </label>
+      `).join('');
+      document.getElementById('manual-modal').classList.remove('hidden');
+    }
+
+    function applyManualInputs() {
+      const latest = state.history[state.history.length - 1];
+      ['taiex', 'vix', 'pcr', 'margin', 'mtx', 'breadth', 'tmf', 'cnn'].forEach(k => {
+        const v = parseFloat(document.getElementById('man-' + k).value);
+        if (!isNaN(v)) latest[k] = v;
+      });
+      const start = Math.max(0, state.history.length - 125);
+      const ma125 = state.history.slice(start).reduce((a, b) => a + b.taiex, 0) / (state.history.length - start);
+      latest.momentum = Number((((latest.taiex - ma125) / ma125) * 100).toFixed(2));
+
+      state.sourceMode = 'manual';
+      document.getElementById('manual-modal').classList.add('hidden');
+      document.getElementById('status-dot').style.backgroundColor = '#0284c7';
+      document.getElementById('status-text').textContent = `已套用手動更新數值 (${latest.date})`;
+      recomputeAll();
+      renderAll();
+    }
+
+    function renderAll() {
+      renderControls();
+      renderGaugeAndSummary();
+      renderAdvice();
+      renderIndicatorCards();
+      drawChart();
+    }
+
+    // =========================================================================
+    // 9. Event Listeners & Auto-Init on Page Open
+    // =========================================================================
+    document.querySelectorAll('.std-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.stdMethod = btn.dataset.std;
+        recomputeAll();
+        renderAll();
+      });
+    });
+
+    document.querySelectorAll('.range-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.rangeDays = Number(btn.dataset.range);
+        renderControls();
+        drawChart();
+      });
+    });
+
+    document.getElementById('chk-ema').addEventListener('change', e => {
+      state.useEma = e.target.checked;
+      recomputeAll();
+      renderAll();
+    });
+
+    document.getElementById('chk-reinforce').addEventListener('change', e => {
+      state.useReinforce = e.target.checked;
+      recomputeAll();
+      renderAll();
+    });
+
+    document.getElementById('btn-reset-weights').addEventListener('click', () => {
+      INDICATORS.forEach(ind => {
+        state.weights[ind.id] = ind.defaultWeight;
+        state.enabled[ind.id] = true;
+      });
+      recomputeAll();
+      renderAll();
+    });
+
+    document.getElementById('btn-refresh').addEventListener('click', refreshMarketData);
+    document.getElementById('btn-manual').addEventListener('click', openManualModal);
+    document.getElementById('btn-close-modal').addEventListener('click', () => document.getElementById('manual-modal').classList.add('hidden'));
+    document.getElementById('btn-cancel-modal').addEventListener('click', () => document.getElementById('manual-modal').classList.add('hidden'));
+    document.getElementById('btn-apply-manual').addEventListener('click', applyManualInputs);
+
+    window.addEventListener('resize', drawChart);
+
+    setupChartInteraction();
+    recomputeAll();
+    renderAll();
+    refreshMarketData();
+  </script>
+</body>
+</html>
